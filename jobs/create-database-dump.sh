@@ -18,7 +18,8 @@ TIMESTAMP=$(date +"%F_%H-%M")
 echo "== [$TIMESTAMP] =="
 
 trap 'rm -f "$TMP_FILE"' EXIT
-mariadb-dump --defaults-file=~/replica.my.cnf --host=tools.db.svc.wikimedia.cloud "s51344__pb" \
+# --single-transaction: a consistent snapshot without locking the tables (InnoDB)
+mariadb-dump --defaults-file=~/replica.my.cnf --host=tools.db.svc.wikimedia.cloud --single-transaction "s51344__pb" \
     | bzip2 \
     | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$KEY_FILE" -out "$TMP_FILE"
 

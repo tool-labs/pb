@@ -124,6 +124,7 @@ def app_env(databases, cnf_file, dump_folder):
         'PB_CENTRALAUTH_DB_NAME': CENTRALAUTH_DB_NAME,
         'PB_META_DB_NAME': CENTRALAUTH_DB_NAME,
         'PB_SQL_DUMP_FOLDER': str(dump_folder),
+        'PB_RENAME_STATE_FILE': str(dump_folder.parent / 'rename-reported.json'),
         'PYTHONPATH': str(WEB_DIR),
     })
     return env

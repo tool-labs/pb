@@ -65,6 +65,24 @@ def _normalize(field, value):
     return value or None
 
 
+def _conflicts(fields, row, changes, expected):
+    """
+    Fields that someone else changed after the form was loaded: the database value differs from
+    the value the form showed (*expected*), and the form would set yet another value. *expected*
+    `None` means no check (e.g. the one-click "hide" buttons).
+    """
+    if expected is None:
+        return []
+    return [field for field, current in zip(fields, row)
+            if field in changes and field in expected
+            and _normalize(field, current) != _normalize(field, expected[field])
+            and _normalize(field, changes[field]) != _normalize(field, current)]
+
+
+CONFLICT_MESSAGE = ('Nicht gespeichert: %s wurde inzwischen von jemand anderem geändert. '
+                    'Bitte die Seite neu laden und die Änderung noch einmal eintragen.')
+
+
 def _require_reason(reason):
     reason = (reason or '').strip()
     if not reason:
@@ -221,10 +239,12 @@ class AdminDatabase(Database):
 
     # --- changes -----------------------------------------------------------
 
-    def update_user(self, user_id, changes, reason, performer):
+    def update_user(self, user_id, changes, reason, performer, expected=None):
         """
         Sets the fields of *changes* (`USER_FIELDS` only) and records every changed field in
         `audit_trail`. Returns the names of the changed fields (empty if nothing changed).
+        *expected*: the values the form was based on; changes made in the meantime by someone
+        else are not overwritten (`AdminError`, nothing saved).
         """
         reason = _require_reason(reason)
 
@@ -234,6 +254,9 @@ class AdminDatabase(Database):
             row = curs.fetchone()
             if row is None:
                 raise AdminError('Unbekannter Benutzer: %s' % user_id)
+            conflicts = _conflicts(USER_FIELDS, row, changes, expected)
+            if conflicts:
+                raise AdminError(CONFLICT_MESSAGE % ', '.join(conflicts))
             changed = []
             for field, old in zip(USER_FIELDS, row):
                 if field not in changes:
@@ -248,7 +271,7 @@ class AdminDatabase(Database):
             return changed
         return self._write(change)
 
-    def update_confirmation(self, user_id, confirmed_user_id, changes, reason, performer):
+    def update_confirmation(self, user_id, confirmed_user_id, changes, reason, performer, expected=None):
         """Like `update_user`, for the `CONFIRMATION_FIELDS` of one confirmation."""
         reason = _require_reason(reason)
 
@@ -259,6 +282,9 @@ class AdminDatabase(Database):
             row = curs.fetchone()
             if row is None:
                 raise AdminError('Unbekannte Bestätigung: %s → %s' % (user_id, confirmed_user_id))
+            conflicts = _conflicts(CONFIRMATION_FIELDS, row, changes, expected)
+            if conflicts:
+                raise AdminError(CONFLICT_MESSAGE % ', '.join(conflicts))
             changed = []
             for field, old in zip(CONFIRMATION_FIELDS, row):
                 if field not in changes:

@@ -12,6 +12,7 @@ class FakeAdminDatabase(FakeDatabase):
     """Records the changes in `log` instead of writing them."""
 
     log = []
+    expected = None
 
     def get_overview(self):
         return {'users': 4, 'hidden': 1, 'banned': 1, 'confirmations': 4, 'deleted': 0,
@@ -56,13 +57,15 @@ class FakeAdminDatabase(FakeDatabase):
         if not (reason or '').strip():
             raise AdminError('Bitte eine Begründung angeben.')
 
-    def update_user(self, user_id, changes, reason, performer):
+    def update_user(self, user_id, changes, reason, performer, expected=None):
         self._reason(reason)
         FakeAdminDatabase.log.append(('update_user', user_id, changes, reason, performer))
+        FakeAdminDatabase.expected = expected
         return [field for field in changes if field != 'user_comment']
 
-    def update_confirmation(self, user_id, confirmed_user_id, changes, reason, performer):
+    def update_confirmation(self, user_id, confirmed_user_id, changes, reason, performer, expected=None):
         self._reason(reason)
+        FakeAdminDatabase.expected = expected
         FakeAdminDatabase.log.append(('update_confirmation', user_id, confirmed_user_id, changes, reason, performer))
         return list(changes)
 

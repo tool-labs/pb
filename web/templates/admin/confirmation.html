@@ -14,6 +14,8 @@
   <h2>Ändern</h2>
   <form method="post" action="{{ url_for('admin.confirmation_update', user_id=cf.user_id, confirmed_user_id=cf.confirmed_user_id) }}" class="admin-form">
     {{ csrf() }}
+    <input type="hidden" name="orig_deleted" value="{{ 1 if cf.was_deleted else 0 }}"/>
+    <input type="hidden" name="orig_comment" value="{{ cf.comment or '' }}"/>
     <label><input type="checkbox" name="deleted" value="1"{% if cf.was_deleted %} checked{% endif %}/> als gelöscht markieren
       <small>(widerrufen, z. B. nach aufgedeckter Sockenpuppe; nicht für versehentliche Bestätigungen)</small></label>
     <label>Kommentar <small>(öffentlich)</small> <textarea name="comment" rows="2">{{ cf.comment or '' }}</textarea></label>

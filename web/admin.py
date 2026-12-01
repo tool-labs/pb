@@ -264,13 +264,23 @@ def user(user_id, plan=None, relink_name=None, relink_reason=''):
                   relink_reason=relink_reason, vanished=bool(VANISHED_RE.match(user['name'])))
 
 
+def _expected(form, names):
+    """The values the form showed (hidden `orig_*` fields), `None` for an old form without them."""
+    if 'orig_comment' not in form:
+        return None
+    return {field: (form.get('orig_' + name) == '1' if flag else form.get('orig_' + name))
+            for field, (name, flag) in names.items()}
+
+
 @bp.route('/user/<int:user_id>/update', methods=['POST'])
 def user_update(user_id):
     form = flask.request.form
     changes = {'user_is_hidden': 'hidden' in form, 'user_was_banned': 'banned' in form,
                'user_comment': form.get('comment', '')}
+    expected = _expected(form, {'user_is_hidden': ('hidden', True), 'user_was_banned': ('banned', True),
+                                'user_comment': ('comment', False)})
     try:
-        changed = get_db().update_user(user_id, changes, form.get('reason'), current_admin())
+        changed = get_db().update_user(user_id, changes, form.get('reason'), current_admin(), expected=expected)
     except AdminError as e:
         flask.flash(e.msg, 'error')
     else:
@@ -333,9 +343,10 @@ def confirmation(user_id, confirmed_user_id):
 def confirmation_update(user_id, confirmed_user_id):
     form = flask.request.form
     changes = {'cf_was_deleted': 'deleted' in form, 'cf_comment': form.get('comment', '')}
+    expected = _expected(form, {'cf_was_deleted': ('deleted', True), 'cf_comment': ('comment', False)})
     try:
         changed = get_db().update_confirmation(user_id, confirmed_user_id, changes, form.get('reason'),
-                                               current_admin())
+                                               current_admin(), expected=expected)
     except AdminError as e:
         flask.flash(e.msg, 'error')
     else:

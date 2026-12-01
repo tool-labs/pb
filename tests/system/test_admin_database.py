@@ -130,6 +130,22 @@ def test_update_user_needs_a_reason_and_a_known_user(db):
     assert query('SELECT user_is_hidden FROM user WHERE user_id = 101')[0]['user_is_hidden'] == 0
 
 
+def test_update_user_does_not_overwrite_a_change_made_in_the_meantime(db):
+    """C24: two admins open the same form; the second one must not undo the first one's change."""
+    from admin_api import AdminError
+    before = query('SELECT * FROM user WHERE user_id = 104')[0]
+    shown = {field: before[field] for field in ('user_is_hidden', 'user_was_banned', 'user_comment')}
+    start = last_audit_id()
+    assert db.update_user(104, {**shown, 'user_comment': 'erste'}, 'admin 1', 'Euku', expected=shown) == ['user_comment']
+    with pytest.raises(AdminError, match='user_comment wurde inzwischen'):
+        db.update_user(104, {**shown, 'user_is_hidden': True, 'user_comment': 'zweite'}, 'admin 2', 'Other',
+                       expected=shown)
+    row = query('SELECT * FROM user WHERE user_id = 104')[0]
+    assert (row['user_is_hidden'], row['user_comment']) == (before['user_is_hidden'], 'erste')
+    assert len(audit(start)) == 1
+    db.update_user(104, {'user_comment': before['user_comment']}, 'undo', 'Euku')
+
+
 def test_a_failing_audit_entry_rolls_the_change_back(db):
     from api import WPPBException
     with pytest.raises(WPPBException):

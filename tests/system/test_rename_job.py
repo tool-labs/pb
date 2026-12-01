@@ -102,3 +102,12 @@ def test_rename_without_log_entry_fails_the_job(app_env, pb_sql, replica_sql):
         # test_admin_change_with_audit_entry already wrote a user_change entry for 104
         curs.execute("SELECT COUNT(*) FROM audit_trail WHERE at_user_id = 104 AND at_action = 'rename'")
         assert curs.fetchone()[0] == 0
+
+
+def test_known_problems_fail_the_job_only_once(app_env, pb_sql):
+    # both problems of the two tests above are still there: warnings, no error mail every hour
+    result = run_update_user_names(app_env)
+    assert result.returncode == 0, result.stderr
+    assert 'user 104 not renamed to Gruener-recke: no rename in the dewiki log, check the user id (already reported)' \
+        in result.stderr
+    assert 'ERROR' not in result.stderr

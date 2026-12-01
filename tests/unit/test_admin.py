@@ -549,3 +549,37 @@ def test_vanished_reason():
 ])
 def test_normalize(field, value, expected):
     assert admin_api._normalize(field, value) == expected
+
+
+# ---------------------------------------------------------------- C24: concurrent changes
+
+def test_update_user_passes_the_values_the_form_showed(logged_in):
+    page = html(logged_in.get('/admin/user/2'))
+    assert 'name="orig_comment"' in page and 'name="orig_hidden"' in page
+    post(logged_in, '/admin/user/2/update', hidden='1', comment='neu', reason='x',
+         orig_hidden='0', orig_banned='1', orig_comment='alt')
+    assert FakeAdminDatabase.expected == {'user_is_hidden': False, 'user_was_banned': True, 'user_comment': 'alt'}
+    post(logged_in, '/admin/user/2/update', hidden='1', comment='neu', reason='x')     # old form
+    assert FakeAdminDatabase.expected is None
+
+
+def test_update_confirmation_passes_the_values_the_form_showed(logged_in):
+    assert 'name="orig_deleted"' in html(logged_in.get('/admin/confirmation/1/2'))
+    post(logged_in, '/admin/confirmation/1/2/update', comment='x', reason='y', orig_deleted='1', orig_comment='')
+    assert FakeAdminDatabase.expected == {'cf_was_deleted': True, 'cf_comment': ''}
+
+
+@pytest.mark.parametrize('row, changes, expected, conflicts', [
+    # nobody else changed anything
+    ((0, 0, 'a'), {'user_is_hidden': True, 'user_comment': 'b'}, {'user_is_hidden': False, 'user_comment': 'a'}, []),
+    # someone else set a comment; this form would remove it again
+    ((0, 0, 'fremd'), {'user_comment': 'a'}, {'user_comment': 'a'}, ['user_comment']),
+    # someone else hid the user, this form hides too: no conflict
+    ((1, 0, None), {'user_is_hidden': True}, {'user_is_hidden': False}, []),
+    # line endings and spaces do not count as a change
+    ((0, 0, 'a\nb'), {'user_comment': 'c'}, {'user_comment': ' a\r\nb '}, []),
+    # no check without expected values
+    ((1, 1, 'x'), {'user_is_hidden': False}, None, []),
+])
+def test_conflicts(row, changes, expected, conflicts):
+    assert admin_api._conflicts(admin_api.USER_FIELDS, row, changes, expected) == conflicts
