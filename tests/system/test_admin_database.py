@@ -143,7 +143,12 @@ def test_update_user_does_not_overwrite_a_change_made_in_the_meantime(db):
     row = query('SELECT * FROM user WHERE user_id = 104')[0]
     assert (row['user_is_hidden'], row['user_comment']) == (before['user_is_hidden'], 'erste')
     assert len(audit(start)) == 1
-    db.update_user(104, {'user_comment': before['user_comment']}, 'undo', 'Euku')
+    # leave no trace: later tests count the audit entries
+    conn = connect(DB_NAME)
+    with conn.cursor() as curs:
+        curs.execute('UPDATE user SET user_comment = %s WHERE user_id = 104', (before['user_comment'],))
+        curs.execute('DELETE FROM audit_trail WHERE at_id > %s', (start,))
+    conn.close()
 
 
 def test_a_failing_audit_entry_rolls_the_change_back(db):
