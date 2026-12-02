@@ -25,6 +25,7 @@ app = flask.Flask(__name__)
 # let browsers cache the static files for a day instead of revalidating them on every page view
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 86400
 
+# Twin in SpBot (github.com/euku/spbot, web/app.py): fix bugs in both.
 @app.after_request
 def compress_response(response):
     """

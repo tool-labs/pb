@@ -11,6 +11,9 @@ The messages live in ``translations/<code>.json`` (key -> text). The texts are
 trusted HTML with ``{name}`` placeholders; the values filled in are escaped
 unless they are already ``Markup``. A key missing in a language falls back to
 English.
+
+The language choice and local_url() are shared with SpBot (github.com/euku/spbot, web/i18n.py);
+the two copies differ on purpose (languages, URL parameters), fix bugs in both.
 """
 import json
 import os.path
@@ -111,6 +114,7 @@ def text_direction(lang):
 LOCAL_URL_RE = re.compile(r'/(?!/)[^\x00-\x1f\x7f\\]*')
 
 
+# Twin in SpBot (github.com/euku/spbot, web/i18n.py): fix bugs in both.
 def local_url(url):
     """
     *url* if it is a path on this site, otherwise ``/`` (no open redirects). Control characters are

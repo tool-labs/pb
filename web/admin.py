@@ -425,6 +425,7 @@ def checks():
 
 # --- jobs ----------------------------------------------------------------------
 
+# Twin in SpBot (github.com/euku/spbot, web/status.py): fix bugs in both.
 def read_jobs(path=None):
     """The jobs of toolforge-jobs.yaml: name, schedule and log files (a simple parser, no PyYAML)."""
     jobs = []
@@ -449,6 +450,7 @@ def max_age(schedule):
     return datetime.timedelta(hours=26)
 
 
+# Twin in SpBot (github.com/euku/spbot, web/status.py): fix bugs in both.
 def log_info(relative_path, now):
     path = os.path.join(config.log_dir, os.path.basename(relative_path or ''))
     try:
