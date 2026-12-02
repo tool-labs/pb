@@ -7,8 +7,15 @@ The tool uses two databases:
 * **`dewiki_p`**, the German Wikipedia replica (read only): used to look up MediaWiki user ids
   and blocks.
 
-All times are the local wiki times (CET/CEST) from the templates on the wiki page, stored
-unchanged. The system tests load the `sql` code blocks of this file
+Times come in two kinds, so check the column before comparing or converting:
+
+* **Wiki times (CET/CEST)** in `user` and `confirmation` (`user_participates_since`, `cf_timestamp`, …):
+  taken from the templates and signatures on the wiki page and stored unchanged.
+* **UTC** in `user_home_wiki.hw_checked` and `audit_trail.at_timestamp`: written by the jobs and the
+  admin area (`NOW()` / `UTC_TIMESTAMP()`). This relies on ToolsDB running in UTC
+  (`@@time_zone = SYSTEM`, checked 2026-12-02).
+
+The system tests load the `sql` code blocks of this file
 (see `tests/conftest.py`), so they must stay in sync with production.
 
 ## Tables
@@ -73,7 +80,8 @@ Index `cf_timestamp` for the "latest confirmations" lists on the start page and 
 | `group` | `int` | Always `0` (the web app supports two groups, only one is used). |
 | `count` | `int unsigned` | Confirmations in that month, without deleted ones and without hidden users on either side. |
 
-Rebuilt every hour by `jobs/update_stats.py` (`TRUNCATE` + `INSERT … SELECT`). The user statistics
+Rebuilt every hour by `jobs/update_stats.py` (`DELETE` + `INSERT … SELECT` in one transaction;
+not `TRUNCATE`, which commits implicitly and would leave the table empty if the `INSERT` fails). The user statistics
 on the main page are computed live from `user`.
 
 ### `user_home_wiki`: cached home wikis
